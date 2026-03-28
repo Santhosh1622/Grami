@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grami Admin Portal | Manage City Services</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Firebase Cloud SDK [COMPAT V9] -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <script src="shared.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --sidebar-width: 250px;
+        }
+        body {
+            background: #f8fafc !important;
+            height: 100vh;
+            overflow: hidden;
+            margin: 0;
+            font-family: inherit;
+            display: block !important; /* Override mobile mockup flexbox */
+        }
+        #admin-dashboard-view {
+            display: none;
+            flex-direction: row;
+            height: 100%;
+            width: 100%;
+        }
+        #admin-login-view {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            background: var(--dark);
+        }
+        .admin-login-box {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            width: 350px;
+            text-align: center;
+        }
+        /* Dashboard Layout */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--dark);
+            color: white;
+            padding: 2.5rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 15px rgba(0,0,0,0.1);
+        }
+        .sidebar-brand {
+            font-size: 24px;
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 3rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .nav-menu {
+            list-style: none;
+            flex-grow: 1;
+        }
+        .nav-item {
+            padding: 12px 16px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: 0.3s;
+            color: var(--gray-400);
+            font-weight: 600;
+        }
+        .nav-item:hover, .nav-item.active {
+            background: rgba(39, 161, 112, 0.15);
+            color: var(--primary);
+        }
+        .main-content {
+            flex-grow: 1;
+            padding: 2.5rem;
+            overflow-y: auto;
+            position: relative;
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+        .admin-profile {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: white;
+            padding: 8px 16px;
+            border-radius: 30px;
+            box-shadow: var(--shadow-sm);
+        }
+        /* Stats Cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 20px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        /* Table Styling */
+        .data-table-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: var(--shadow-md);
+            padding: 1.5rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th {
+            text-align: left;
+            padding: 16px;
+            color: var(--gray-600);
+            border-bottom: 2px solid var(--gray-100);
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        td {
+            padding: 16px;
+            border-bottom: 1px solid var(--gray-100);
+            color: var(--dark);
+        }
+        tr:hover {
+            background: var(--gray-50);
+        }
+        .badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11px;
+        }
+        .badge-auto { background: #FFF9C4; color: #FBC02D; }
+        .badge-bus { background: #E8F5E9; color: #2E7D32; }
+        
+        .btn-action {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            border: none;
+        }
+        .btn-delete { background: #fee2e2; color: #ef4444; }
+        .btn-delete:hover { background: #ef4444; color: white; }
+
+        /* Modal / Form Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background: white;
+            width: 600px;
+            border-radius: 24px;
+            padding: 2.5rem;
+            position: relative;
+        }
+        .close-modal {
+            position: absolute;
+            top: 20px; right: 20px;
+            cursor: pointer;
+            font-size: 20px;
+            color: var(--gray-400);
+        }
+        /* Mobile Guard for Desktop Admin */
+        @media (max-width: 900px) {
+            body::before {
+                content: "Desktop view required for Admin Portal";
+                position: fixed;
+                top: 0; left: 0; width: 100%; height: 100%;
+                background: var(--dark);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 9999;
+                padding: 2rem;
+                text-align: center;
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="admin-login-view">
+        <div class="admin-login-box">
+            <h2 style="margin-bottom: 25px; color: var(--dark);">Admin Portal</h2>
+            <form id="admin-login-form">
+                <div class="form-group" style="text-align: left;">
+                    <label>Username</label>
+                    <input type="text" id="admin-username" class="simple-input" placeholder="Enter username" style="width: calc(100% - 30px); margin-top: 5px;" required>
+                </div>
+                <div class="form-group" style="text-align: left; margin-top: 15px;">
+                    <label>Password</label>
+                    <input type="password" id="admin-password" class="simple-input" placeholder="Enter password" style="width: calc(100% - 30px); margin-top: 5px;" required>
+                </div>
+                <button type="submit" class="btn-primary" style="margin-top: 25px; width: 100%;">Secure Login</button>
+                <p id="admin-login-error" style="color: #ef4444; font-size: 13px; margin-top: 15px; display: none;">Invalid username or password.</p>
+            </form>
+        </div>
+    </div>
+
+    <div id="admin-dashboard-view">
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <i class="fas fa-city"></i> Grami Admin
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item active" data-target="tab-drivers" data-title="Auto Drivers Management"><i class="fas fa-taxi"></i> Autos Management</li>
+            <li class="nav-item" data-target="tab-buses" data-title="Bus Timetable & Routes"><i class="fas fa-bus"></i> Bus Timetable</li>
+            <li class="nav-item" data-target="tab-users" data-title="User Database"><i class="fas fa-users"></i> User Database</li>
+            <li class="nav-item" data-target="tab-analytics" data-title="System Analytics"><i class="fas fa-chart-line"></i> Analytics</li>
+            <li class="nav-item" data-target="tab-settings" data-title="Platform Settings"><i class="fas fa-cog"></i> Platform Settings</li>
+        </ul>
+        <div class="nav-item" id="admin-logout" style="margin-top: auto; color: #ef4444;">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="header-top">
+            <h1 id="main-title" style="font-size: 28px;">Autos Management</h1>
+            <div style="display: flex; gap: 1rem;">
+                <button class="btn-primary" id="open-add-driver" style="width: auto; padding: 12px 24px;">
+                    <i class="fas fa-plus"></i> Add New Driver
+                </button>
+                <div class="admin-profile">
+                    <div class="avatar-sm" style="background: var(--primary); color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">P</div>
+                    <span style="font-weight: 700;">Pradeep</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- AUTOS TAB -->
+        <div id="tab-drivers" class="admin-tab" style="display: block;">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #e0f2fe; color: #0ea5e9;"><i class="fas fa-taxi"></i></div>
+                    <div><div id="stat-autos" style="font-size: 24px; font-weight: 800;">--</div><div style="color: var(--gray-400); font-size: 13px;">Total Autos</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f0fdf4; color: #22c55e;"><i class="fas fa-bus"></i></div>
+                    <div><div id="stat-buses-mini" style="font-size: 24px; font-weight: 800;">--</div><div style="color: var(--gray-400); font-size: 13px;">Total Buses</div></div>
+                </div>
+            </div>
+
+            <div class="data-table-container">
+                <table id="drivers-table">
+                    <thead>
+                        <tr>
+                            <th>Driver Details (Autos)</th>
+                            <th>Location</th>
+                            <th>Vehicle No.</th>
+                            <th>Contact</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="drivers-tbody">
+                        <!-- Dynamic Rows -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- BUSES TAB -->
+        <div id="tab-buses" class="admin-tab" style="display: none;">
+            <div class="data-table-container">
+                <table id="buses-table">
+                    <thead>
+                        <tr>
+                            <th>Bus Name</th>
+                            <th>Routes / Stops</th>
+                            <th>Vehicle No.</th>
+                            <th>Contact</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="buses-tbody">
+                        <!-- Dynamic Rows -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- USERS TAB -->
+        <div id="tab-users" class="admin-tab" style="display: none;">
+            <div class="data-table-container mt-4">
+                <table id="users-table">
+                    <thead>
+                        <tr>
+                            <th>User Name</th>
+                            <th>Phone / ID</th>
+                            <th>Signup Date</th>
+                            <th>Total Searches</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-tbody">
+                        <!-- Users go here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ANALYTICS TAB -->
+        <div id="tab-analytics" class="admin-tab" style="display: none;">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f3e8ff; color: #a855f7;"><i class="fas fa-search"></i></div>
+                    <div><div style="font-size: 24px; font-weight: 800;">4,289</div><div style="color: var(--gray-400); font-size: 13px;">Queries Today</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #ffedd5; color: #f97316;"><i class="fas fa-fire-alt"></i></div>
+                    <div><div style="font-size: 24px; font-weight: 800;">Nagarbhavi</div><div style="color: var(--gray-400); font-size: 13px;">Top Search Area</div></div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #dcfce7; color: #16a34a;"><i class="fas fa-check-circle"></i></div>
+                    <div><div style="font-size: 24px; font-weight: 800;">94%</div><div style="color: var(--gray-400); font-size: 13px;">Success Rate</div></div>
+                </div>
+            </div>
+            <div class="data-table-container" style="padding: 40px; text-align: center; color: var(--gray-400); margin-top: 20px;">
+                <i class="fas fa-chart-pie" style="font-size: 40px; margin-bottom: 15px; opacity: 0.5;"></i>
+                <h3>Advanced Data Visualizations coming in Phase 3</h3>
+                <p>Metrics collection is currently active in the background over AWS.</p>
+            </div>
+        </div>
+
+        <!-- SETTINGS TAB -->
+        <div id="tab-settings" class="admin-tab" style="display: none;">
+            <div class="data-table-container" style="padding: 30px;">
+                <h3 style="margin-bottom: 20px; border-bottom: 1px solid var(--gray-100); padding-bottom: 10px;">Platform Toggles</h3>
+                
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px dashed var(--gray-100);">
+                    <div>
+                        <div style="font-weight: 600;">Maintenance Mode</div>
+                        <div style="font-size: 13px; color: var(--gray-400);">Disable user app logins temporarily</div>
+                    </div>
+                    <div><button class="btn-primary" style="background: var(--gray-200); color: var(--dark); border-radius: 20px; padding: 5px 15px;">Enable</button></div>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 15px 0; border-bottom: 1px dashed var(--gray-100);">
+                    <div>
+                        <div style="font-weight: 600;">Auto-Approve Drivers</div>
+                        <div style="font-size: 13px; color: var(--gray-400);">Allow drivers to create accounts without verification</div>
+                    </div>
+                    <div><button class="btn-primary" style="background: #22c55e; border-radius: 20px; padding: 5px 15px;">Active</button></div>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; padding: 15px 0;">
+                    <div>
+                        <div style="font-weight: 600;">System Language</div>
+                        <div style="font-size: 13px; color: var(--gray-400);">Default language for new app installs</div>
+                    </div>
+                    <div>
+                        <select class="simple-input" style="padding: 6px 15px; border-radius: 20px; font-weight: bold;">
+                            <option>English</option>
+                            <option>Kannada</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <button class="btn-primary" style="margin-top: 30px; width: 100%;">Save New Configurations</button>
+            </div>
+        </div>
+
+    </div>
+    </div> <!-- Close admin-dashboard-view -->
+
+    <div id="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="shared.js"></script>
+    <script src="admin.js"></script>
+</body>
+</html>
